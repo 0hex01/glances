@@ -26,25 +26,25 @@ from psutil import NUM_CPUS
 from glances_plugin import GlancesPlugin
 
 class Plugin(GlancesPlugin):
-	"""
-	Glances' Core Plugin
-	Get stats about CPU core number
+    """
+    Glances' Core Plugin
+    Get stats about CPU core number
 
-	stats is integer (number of core)
-	"""
+    stats is integer (number of core)
+    """
 
-	def __init__(self):
-		GlancesPlugin.__init__(self)
+    def __init__(self):
+        GlancesPlugin.__init__(self)
 
 
-	def update(self):
-		"""
-		Update core stats
-		"""
+    def update(self):
+        """
+        Update core stats
+        """
 
-		# !!! Note: The PSUtil 2.0 include psutil.cpu_count() and psutil.cpu_count(logical=False)
-		# !!! TODO: We had to return a dict (with both hys and log cpu number) instead of a integer
-		try:
-			self.stats = NUM_CPUS
-		except Exception, e:
-			self.stats = None
+        # !!! Note: The PSUtil 2.0 include psutil.cpu_count() and psutil.cpu_count(logical=False)
+        # !!! TODO: We had to return a dict (with both hys and log cpu number) instead of a integer
+        try:
+            self.stats = NUM_CPUS
+        except Exception, e:
+            self.stats = None
