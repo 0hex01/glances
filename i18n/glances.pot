@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2014-05-27 00:40+0200\n"
+"POT-Creation-Date: 2014-05-27 13:03+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -56,6 +56,64 @@ msgstr ""
 #: glances/core/glances_config.py:71
 #, python-brace-format
 msgid "Error decoding configuration file '{0}': {1}"
+msgstr ""
+
+#: glances/core/glances_monitor_list.py:74
+#, python-format
+msgid "Error reading monitored list: %s"
+msgstr ""
+
+#: glances/core/glances_monitor_list.py:143
+msgid "Error: "
+msgstr ""
+
+#: glances/core/glances_monitor_list.py:145
+msgid "Cannot execute command"
+msgstr ""
+
+#: glances/core/glances_password.py:111
+#, python-format
+msgid "[Info] Read password from file %s\n"
+msgstr ""
+
+#: glances/core/glances_password.py:120
+msgid "Password: "
+msgstr ""
+
+#: glances/core/glances_password.py:124
+msgid "Password (confirm): "
+msgstr ""
+
+#: glances/core/glances_password.py:127
+msgid "[Error] Sorry, but passwords did not match...\n"
+msgstr ""
+
+#: glances/core/glances_password.py:138
+msgid "Do you want to save the password? [Yes/No]: "
+msgstr ""
+
+#: glances/core/glances_password.py:139
+msgid "Y"
+msgstr ""
+
+#: glances/core/glances_password.py:154
+#, python-brace-format
+msgid "[Warning] Cannot create Glances directory: {0}"
+msgstr ""
+
+#: glances/core/glances_server.py:115
+#, python-format
+msgid "Couldn't open socket: %s"
+msgstr ""
+
+#: glances/core/glances_server.py:205
+#, python-format
+msgid "Error: Cannot start Glances server (%s)"
+msgstr ""
+
+#: glances/core/glances_stats.py:264
+#, python-brace-format
+msgid "Error: Update {0} failed: {1}"
 msgstr ""
 
 #: glances/core/glances_main.py:65
@@ -164,64 +222,6 @@ msgstr ""
 msgid "Enter the Glances server password"
 msgstr ""
 
-#: glances/core/glances_monitor_list.py:74
-#, python-format
-msgid "Error reading monitored list: %s"
-msgstr ""
-
-#: glances/core/glances_monitor_list.py:143
-msgid "Error: "
-msgstr ""
-
-#: glances/core/glances_monitor_list.py:145
-msgid "Cannot execute command"
-msgstr ""
-
-#: glances/core/glances_password.py:111
-#, python-format
-msgid "[Info] Read password from file %s\n"
-msgstr ""
-
-#: glances/core/glances_password.py:120
-msgid "Password: "
-msgstr ""
-
-#: glances/core/glances_password.py:124
-msgid "Password (confirm): "
-msgstr ""
-
-#: glances/core/glances_password.py:127
-msgid "[Error] Sorry, but passwords did not match...\n"
-msgstr ""
-
-#: glances/core/glances_password.py:138
-msgid "Do you want to save the password? [Yes/No]: "
-msgstr ""
-
-#: glances/core/glances_password.py:139
-msgid "Y"
-msgstr ""
-
-#: glances/core/glances_password.py:154
-#, python-brace-format
-msgid "[Warning] Cannot create Glances directory: {0}"
-msgstr ""
-
-#: glances/core/glances_server.py:115
-#, python-format
-msgid "Couldn't open socket: %s"
-msgstr ""
-
-#: glances/core/glances_server.py:205
-#, python-format
-msgid "Error: Cannot start Glances server (%s)"
-msgstr ""
-
-#: glances/core/glances_stats.py:264
-#, python-brace-format
-msgid "Error: Update {0} failed: {1}"
-msgstr ""
-
 #: glances/outputs/glances_csv.py:48
 #, python-brace-format
 msgid "Cannot create the CSV file: {0}"
@@ -259,10 +259,6 @@ msgstr ""
 
 #: glances/plugins/glances_alert.py:108
 msgid "on"
-msgstr ""
-
-#: glances/plugins/glances_batpercent.py:110
-msgid "Batterie (%)"
 msgstr ""
 
 #: glances/plugins/glances_cpu.py:123
@@ -554,34 +550,6 @@ msgstr ""
 msgid "NOT RUNNING"
 msgstr ""
 
-#: glances/plugins/glances_network.py:183
-msgid "NETWORK"
-msgstr ""
-
-#: glances/plugins/glances_network.py:189
-msgid "Rx+Tx"
-msgstr ""
-
-#: glances/plugins/glances_network.py:193
-msgid "Rx"
-msgstr ""
-
-#: glances/plugins/glances_network.py:195
-msgid "Tx"
-msgstr ""
-
-#: glances/plugins/glances_network.py:201
-msgid "Rx+Tx/s"
-msgstr ""
-
-#: glances/plugins/glances_network.py:204
-msgid "Rx/s"
-msgstr ""
-
-#: glances/plugins/glances_network.py:206
-msgid "Tx/s"
-msgstr ""
-
 #: glances/plugins/glances_now.py:52
 msgid "%Y-%m-%d %H:%M:%S"
 msgstr ""
@@ -683,15 +651,6 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: glances/plugins/glances_sensors.py:121
-msgid "SENSORS"
-msgstr ""
-
-#: glances/plugins/glances_sensors.py:124
-#: glances/plugins/glances_sensors.py:126
-msgid "°C"
-msgstr ""
-
 #: glances/plugins/glances_system.py:111
 msgid "Connected to "
 msgstr ""
@@ -727,4 +686,45 @@ msgstr ""
 #: glances/plugins/glances_uptime.py:95
 #, python-brace-format
 msgid "Uptime: {0}"
+msgstr ""
+
+#: glances/plugins/glances_batpercent.py:110
+msgid "Battery (%)"
+msgstr ""
+
+#: glances/plugins/glances_network.py:183
+msgid "NETWORK"
+msgstr ""
+
+#: glances/plugins/glances_network.py:189
+msgid "Rx+Tx"
+msgstr ""
+
+#: glances/plugins/glances_network.py:193
+msgid "Rx"
+msgstr ""
+
+#: glances/plugins/glances_network.py:195
+msgid "Tx"
+msgstr ""
+
+#: glances/plugins/glances_network.py:201
+msgid "Rx+Tx/s"
+msgstr ""
+
+#: glances/plugins/glances_network.py:204
+msgid "Rx/s"
+msgstr ""
+
+#: glances/plugins/glances_network.py:206
+msgid "Tx/s"
+msgstr ""
+
+#: glances/plugins/glances_sensors.py:121
+msgid "SENSORS"
+msgstr ""
+
+#: glances/plugins/glances_sensors.py:124
+#: glances/plugins/glances_sensors.py:126
+msgid "°C"
 msgstr ""
