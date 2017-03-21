@@ -22,6 +22,8 @@ function GlancesPluginMemController() {
         vm.total = data['total'];
         vm.used = data['used'];
         vm.free = data['free'];
+
+        data = undefined;
     };
 
     this.getDecoration = function (value) {
