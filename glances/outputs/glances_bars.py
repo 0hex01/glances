@@ -62,10 +62,6 @@ class Bar(object):
         if self.__with_text:
             return self.__size - 6
 
-    # @size.setter
-    # def size(self, value):
-    #     self.__size = value
-
     @property
     def percent(self):
         return self.__percent
