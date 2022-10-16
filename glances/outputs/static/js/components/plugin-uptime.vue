@@ -1,5 +1,5 @@
 <template>
-    <section id="uptime">
+    <section class="plugin" id="uptime">
         <span>Uptime: {{ value }}</span>
     </section>
 </template>
