@@ -4,7 +4,7 @@
 # - jq
 
 # Exit on error
-set -e
+set -eu
 
 echo "Starting InfluxDB version 1 container..."
 docker run -d --name influxdb-v1-for-glances \

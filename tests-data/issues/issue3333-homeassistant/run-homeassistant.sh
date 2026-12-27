@@ -1,4 +1,5 @@
 #!/bin/sh
+set -u
 
 docker run -d \
     --name homeassistant \

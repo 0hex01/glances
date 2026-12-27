@@ -1,4 +1,5 @@
 #!/bin/sh
+set -u
 
 make clean
 make html

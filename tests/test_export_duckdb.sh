@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Exit on error
-set -e
+set -eu
 
 # Paths
 DEFAULT_CONF="./conf/glances.conf"

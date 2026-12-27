@@ -4,7 +4,7 @@
 # - jq
 
 # Exit on error
-set -e
+set -eu
 
 echo "Starting InfluxDB version 3 (Core) container..."
 docker run -d --name influxdb-v3-for-glances \
@@ -24,8 +24,9 @@ TOKEN=$(echo -n "$TOKEN_RETURN" | grep -o 'apiv3_[A-Za-z0-9_-]*' | head -n 1)
 echo "Token: $TOKEN"
 
 # Create a new configuration for the test
-echo "Creating a temporary Glances configuration file with the token in /tmp/glances.conf..."
-sed "s/PUT_YOUR_INFLUXDB3_TOKEN_HERE/$TOKEN/g" ./conf/glances.conf > /tmp/glances.conf
+GLANCES_TMP_CONF=$(mktemp)
+echo "Creating a temporary Glances configuration file with the token in $GLANCES_TMP_CONF..."
+sed "s/PUT_YOUR_INFLUXDB3_TOKEN_HERE/$TOKEN/g" ./conf/glances.conf > "$GLANCES_TMP_CONF"
 
 # Create the glances database
 echo "Creating 'glances' database..."
@@ -39,7 +40,7 @@ TABLES_INIT_COUNT=$(echo "$TABLES_INIT" | jq length)
 # Run glances with export to InfluxDB, stopping after 10 writes
 # This will run synchronously now since we're using --stop-after
 echo "Glances to export system stats to InfluxDB (duration: ~ 20 seconds)"
-.venv/bin/python -m glances.main --config /tmp/glances.conf --export influxdb3 --stop-after 10 --quiet
+.venv/bin/python -m glances.main --config "$GLANCES_TMP_CONF" --export influxdb3 --stop-after 10 --quiet
 
 echo "Checking if Glances data was successfully exported to InfluxDB..."
 # Query to check if data exists in the glances database
@@ -74,6 +75,6 @@ docker stop influxdb-v3-for-glances
 docker rm influxdb-v3-for-glances
 
 # Remove the temporary configuration file
-rm -f /tmp/glances.conf
+rm -f "$GLANCES_TMP_CONF"
 
 echo "Script completed successfully!"

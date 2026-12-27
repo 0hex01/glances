@@ -1,4 +1,5 @@
 #!/bin/sh
+set -u
 
 find ./glances/ -type f -name "*.py" -exec sh -c '
     duplicate_found=0
@@ -10,5 +11,5 @@ find ./glances/ -type f -name "*.py" -exec sh -c '
             duplicate_found=1
         fi
     done
-    exit $duplicate_found
+    exit "$duplicate_found"
 ' sh {} +

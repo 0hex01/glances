@@ -4,7 +4,7 @@
 # - jq
 
 # Exit on error
-set -e
+set -eu
 
 # Configuration
 MIN_MESSAGES=10

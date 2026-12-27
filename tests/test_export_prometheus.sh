@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Exit on error
-set -e
+set -eu
 
 # Run glances with export to Prometheus, stopping after 10 writes
 # This will run synchronously now since we're using --stop-after
@@ -19,8 +19,8 @@ echo "Checking Prometheus metrics endpoint..."
 curl http://localhost:9091/metrics
 
 # Kill the glances process if it's still running
-if ps -p $GLANCES_PID > /dev/null; then
-    kill $GLANCES_PID
+if ps -p "$GLANCES_PID" > /dev/null; then
+    kill "$GLANCES_PID"
 fi
 
 echo "Script completed successfully!"

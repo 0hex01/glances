@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Exit on error
-set -e
+set -eu
 
 # Run glances with export to CSV file, stopping after 10 writes
 # This will run synchronously now since we're using --stop-after

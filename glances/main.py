@@ -1876,7 +1876,8 @@ async def serve(
 
     try:
         if args.server:
-            assert app is not None, "assemble() must return a FastAPI app when args.server is True"
+            if app is None:
+                raise RuntimeError("assemble() must return a FastAPI app when args.server is True")
             # Local import, same reason as `build_app` in `assemble()`: the
             # TUI mode below binds no socket and must not pay for uvicorn.
             import uvicorn

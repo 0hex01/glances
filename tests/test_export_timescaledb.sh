@@ -4,10 +4,10 @@
 # - jq
 
 # Exit on error
-set -e
+set -eu
 
 echo "Clean previous test data..."
-rm -f /tmp/timescaledb-for-glances_cpu.csv
+CSV_FILE=$(mktemp --suffix=.csv)
 
 echo "Stop previous TimeScaleDB container..."
 docker stop timescaledb-for-glances || true
@@ -33,9 +33,9 @@ docker exec timescaledb-for-glances psql -d "postgres://postgres:password@localh
 echo "Glances to export system stats to TimescaleDB (duration: ~ 20 seconds)"
 .venv/bin/python -m glances.main --config ./conf/glances.conf --export timescaledb --stop-after 10 --quiet
 
-docker exec timescaledb-for-glances psql -d "postgres://postgres:password@localhost/glances" -c "SELECT * from cpu;" --csv > /tmp/timescaledb-for-glances_cpu.csv
+docker exec timescaledb-for-glances psql -d "postgres://postgres:password@localhost/glances" -c "SELECT * from cpu;" --csv > "$CSV_FILE"
 # 10 cycles give 10 rows: v5 exports the first cycle too (see test_export_influxdb_v1.sh).
-.venv/bin/python ./tests-data/tools/csvcheck.py -i /tmp/timescaledb-for-glances_cpu.csv -l 10
+.venv/bin/python ./tests-data/tools/csvcheck.py -i "$CSV_FILE" -l 10
 
 # Stop and remove the TimescaleDB container
 echo "Stopping and removing TimescaleDB container..."

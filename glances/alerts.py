@@ -754,7 +754,8 @@ class GlancesAlerts:
         now = self._now()
         if state.pending_level == observed:
             # Still pending the same candidate — check the elapsed window.
-            assert state.pending_since is not None
+            if state.pending_since is None:
+                raise RuntimeError("pending alert has no pending_since timestamp")
             if now - state.pending_since >= min_duration:
                 previous = state.committed_level
                 is_initial = not state.has_committed

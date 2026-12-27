@@ -976,7 +976,8 @@ class GlancesProcesses:
 
     def kill(self, pid, timeout=3):
         """Kill process with pid"""
-        assert pid != os.getpid(), "Glances can kill itself..."
+        if pid == os.getpid():
+            raise ValueError("Glances can kill itself...")
         p = psutil.Process(pid)
         logger.debug(f'Send kill signal to process: {p}')
         p.kill()

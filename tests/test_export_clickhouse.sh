@@ -4,10 +4,10 @@
 # - jq
 
 # Exit on error
-set -e
+set -eu
 
 # echo "Clean previous test data..."
-# rm -f /tmp/clickhouse-for-glances_cpu.csv
+CSV_FILE=$(mktemp --suffix=.csv)
 
 echo "Stop previous ClickHouse container..."
 docker stop clickhouse-for-glances || true
@@ -35,10 +35,10 @@ sleep 10
 echo "Glances to export system stats to ClickHouse (duration: ~ 20 seconds)"
 .venv/bin/python -m glances.main --config ./conf/glances.conf --export clickhouse --stop-after 10 --quiet
 
-docker exec clickhouse-for-glances clickhouse-client --database=glances --query="SELECT * FROM cpu FORMAT CSV" > /tmp/clickhouse-for-glances_cpu.csv
+docker exec clickhouse-for-glances clickhouse-client --database=glances --query="SELECT * FROM cpu FORMAT CSV" > "$CSV_FILE"
 # 10 cycles give 10 rows (v5 exports the first cycle too); FORMAT CSV has no
 # header, so csvcheck.py takes the first row for one and counts 9.
-.venv/bin/python ./tests-data/tools/csvcheck.py -i /tmp/clickhouse-for-glances_cpu.csv -l 9
+.venv/bin/python ./tests-data/tools/csvcheck.py -i "$CSV_FILE" -l 9
 
 # Stop and remove the ClickHouse container
 echo "Stopping and removing ClickHouse container..."

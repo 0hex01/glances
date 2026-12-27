@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Exit on error
-set -e
+set -eu
 
 # Run glances with export to JSON file, stopping after 3 writes (to be sure rates are included)
 # This will run synchronously now since we're using --stop-after

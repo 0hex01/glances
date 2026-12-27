@@ -1,4 +1,5 @@
 #!/bin/sh
+set -u
 
 docker run --rm \
     --name homepage \
