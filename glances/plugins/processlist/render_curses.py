@@ -725,6 +725,9 @@ def render(
     # Absent (export, tests, `--disable-cursor`) → no row is decorated, which
     # is the pre-2.X-b output byte for byte.
     cursor = (view or {}).get("cursor_position")
+    # Vertical scroll: the first item index to draw. Absent (export, tests,
+    # `--disable-cursor`) → 0, the historical top-of-list output.
+    scroll = (view or {}).get("list_scroll") or 0
     cores = irix_cores(payload, view)
 
     def _header(
@@ -752,6 +755,10 @@ def render(
                 pid_width = _pid_width(items)
 
     budget = row_budget(view, "processlist", _MAX_ROWS)
+    if isinstance(budget, int):
+        scroll = max(0, min(scroll, len(items) - budget))
+    else:
+        scroll = 0
     if isinstance(budget, int) and budget <= 0:
         # Step l of the vertical cascade: an active alert needs the room, so
         # the block goes entirely — header included (parity with `containers`).
@@ -797,7 +804,28 @@ def render(
         _header("W/s", _W_IO),
         _header("CPU", _W_CPU_NUM),
     ]
-    header_cells = _filter_fixed(header_fixed) + [_header("Command", len("Command"))]
+    _FIXED_W = {"CPU%": _W_CPU, "MEM%": _W_MEM, "VIRT": _W_VIRT, "RES": _W_RES,
+                "PID": pid_width, "USER": _W_USER, "THR": _W_THR, "NI": _W_NI,
+                "S": _W_STATUS, "TIME+": _W_TIME, "R/s": _W_IO, "W/s": _W_IO,
+                "CPU": _W_CPU_NUM}
+    cmd_w = (available - sum(_FIXED_W[k] for k in active) - len(active)
+             if isinstance(available, int) else 0)
+    max_cmd = max(
+        (len(" ".join(str(x) for x in (i.get("cmdline") or [i.get("name") or ""])))
+         for i in items), default=0)
+    cmd_label = "Command"
+    if cmd_w > 0 and max_cmd > cmd_w:
+        # Horizontal scrollbar: thumb size/position track `command_offset`.
+        bar_w = min(16, max(6, cmd_w // 4))
+        thumb = max(1, round(bar_w * cmd_w / max_cmd))
+        room = max_cmd - cmd_w
+        pos = round((bar_w - thumb) * min(command_offset, room) / room)
+        track, block_c = ("─", "█") if (view or {}).get("unicode", True) else ("-", "#")
+        cmd_label += " " + track * pos + block_c * thumb + track * (bar_w - pos - thumb)
+    if isinstance(budget, int) and len(items) > budget:
+        top, bot = scroll + 1, min(scroll + budget, len(items))
+        cmd_label += f"  [{top}-{bot} of {len(items)}]"
+    header_cells = _filter_fixed(header_fixed) + [_header(cmd_label, len(cmd_label))]
     rows: list[Row] = [*extended_rows, Row(cells=header_cells)]
     # `--process-focus`: v4 names the filters above the column header
     # (`processlist/__init__.py:844-847`), so a narrowed list never passes
@@ -809,7 +837,8 @@ def render(
     # `_MAX_ROWS` is the nominal fallback; the TUI publishes a height-driven
     # budget in `view["row_budget"]` which may be lower (short terminal) or
     # higher (tall terminal — the list fills the screen).
-    for position, item in enumerate(items[:budget]):
+    window = items[scroll:scroll + budget] if isinstance(budget, int) else items[scroll:]
+    for position, item in enumerate(window):
         pid = item.get("pid")
         pid_levels = levels_index.get(pid) if isinstance(levels_index, dict) else None
         pid_levels = pid_levels if isinstance(pid_levels, dict) else {}
@@ -835,9 +864,10 @@ def render(
             Cell(text=_format_cpu_num(item.get("cpu_num"))),
         ]
         command_cells = _command_cells(item, short_name, command_offset)
-        if cursor == position:
+        if cursor == scroll + position:
             command_cells = _select(command_cells)
-        rows.append(Row(cells=_filter_fixed(fixed_cells) + command_cells))
+        rows.append(Row(cells=_filter_fixed(fixed_cells) + command_cells,
+                        item_start=True))
 
     # v4's aggregate rows, under the table and only while a filter is on.
     summary = (view or {}).get("filter_summary")

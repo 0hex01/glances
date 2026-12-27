@@ -196,6 +196,10 @@ class ViewState:
     # (LEFT / RIGHT, or SHIFT+ them under `--arrow-keys-sort`). The executable
     # name stays put: it is the part that identifies the row.
     command_offset: int = 0
+    # Vertical scroll: index of the first process row the list draws when the
+    # sorted list is longer than the screen. `cursor_position` stays an
+    # absolute index into `_cursor_items`; the window follows it (UP/DOWN).
+    list_scroll: int = 0
     # TOGGLE DATA TYPE (2.X-c). Seeded from the CLI at construction, then
     # flipped by their keys.
     byte: bool = False
@@ -710,6 +714,17 @@ class Tui(threading.Thread):
         # can never name a process the user cannot see (design 5.3).
         # 0 until the first paint, so `DOWN` is inert for exactly one frame.
         self._cursor_max = 0
+        # Process rows the last frame actually drew (the window height), and
+        # the row budgets the solver last computed — the two inputs the
+        # scroll-window math in `_sync_cursor` needs.
+        self._cursor_page = 0
+        self._last_row_budget: dict[str, int] = dict(self._PREFIT_ROW_BUDGET)
+        # Scrollbar hit-testing, refreshed every paint: the bar's geometry
+        # (x column, item-row span, thumb position) and an active thumb grab
+        # (row offset inside the thumb, or None when not dragging).
+        self._vscroll_bar: dict[str, int] | None = None
+        self._item_row_span: tuple[int, int] | None = None
+        self._vscroll_drag: int | None = None
         # Set by `_handle_key` (which stays pure) when a key needs the
         # terminal: a popup, i.e. curses I/O. `_loop` runs it and clears it.
         self._pending: str | None = None
@@ -769,6 +784,9 @@ class Tui(threading.Thread):
         # in every mode; it must not close the help overlay.
         if key == curses.KEY_RESIZE:
             return "repaint"
+
+        if key == curses.KEY_MOUSE:
+            return self._handle_mouse()
 
         # While the help overlay is open it captures every key: scrolling and
         # closing only — q / ESC / h close the help instead of quitting.
@@ -870,13 +888,18 @@ class Tui(threading.Thread):
             if self._view.cursor_position == 0:
                 return "ignored"
             self._view.cursor_position -= 1
+            if self._view.cursor_position < self._view.list_scroll:
+                self._view.list_scroll = self._view.cursor_position
             return "changed"
         if verb == "cursor_down":
-            # The ceiling is what the last frame DREW, not how many processes
-            # exist: the selection must stay visible (design 5.3).
-            if self._view.cursor_position >= self._cursor_max - 1:
+            # The ceiling is the full sorted list, and the window follows the
+            # cursor past the last drawn row (design 5.3 extended: the
+            # selection still must stay visible — the window scrolls so it is).
+            if self._view.cursor_position >= len(self._cursor_items) - 1:
                 return "ignored"
             self._view.cursor_position += 1
+            if self._view.cursor_position >= self._view.list_scroll + self._cursor_page:
+                self._view.list_scroll = self._view.cursor_position - self._cursor_page + 1
             return "changed"
         if verb in ("sort_prev", "sort_next"):
             self._step_sort(-1 if verb == "sort_prev" else 1)
@@ -921,6 +944,86 @@ class Tui(threading.Thread):
 
     # Rows scrolled per PageUp / PageDown in the help overlay.
     _HELP_PAGE_STEP = 10
+
+    def _handle_mouse(self) -> str:
+        """Mouse input: wheel scrolls, the scrollbar is draggable/clickable,
+        and clicking a process row selects it.
+
+        BUTTON4 is wheel-up; BUTTON5 (wheel-down) exists on ncurses builds
+        that report it — `getattr` keeps this safe where it does not. During a
+        thumb drag ncurses reports REPORT_MOUSE_POSITION with BUTTON1 held.
+        """
+        try:
+            _id, mx, my, _z, bstate = curses.getmouse()
+        except curses.error:
+            return "ignored"
+        if bstate & curses.BUTTON1_RELEASED:
+            self._vscroll_drag = None
+            return "ignored"
+        up = bool(bstate & curses.BUTTON4_PRESSED)
+        down = bool(bstate & getattr(curses, "BUTTON5_PRESSED", 0))
+        moved = False
+        for _ in range(3):
+            if up and self._view.cursor_position > 0:
+                self._view.cursor_position -= 1
+                if self._view.cursor_position < self._view.list_scroll:
+                    self._view.list_scroll = self._view.cursor_position
+                moved = True
+            elif down and self._view.cursor_position < len(self._cursor_items) - 1:
+                self._view.cursor_position += 1
+                if self._view.cursor_position >= self._view.list_scroll + self._cursor_page:
+                    self._view.list_scroll = self._view.cursor_position - self._cursor_page + 1
+                moved = True
+        if moved:
+            return "changed"
+        moving = bool(bstate & getattr(curses, "REPORT_MOUSE_POSITION", 0))
+        if bstate & curses.BUTTON1_PRESSED or (moving and self._vscroll_drag is not None):
+            return self._mouse_button1(mx, my)
+        return "ignored"
+
+    def _clamp_cursor_in_window(self) -> None:
+        """Keep the selection inside the drawn window after a scrollbar move."""
+        if self._view.cursor_position < self._view.list_scroll:
+            self._view.cursor_position = self._view.list_scroll
+        elif self._view.cursor_position >= self._view.list_scroll + self._cursor_page:
+            self._view.cursor_position = max(0, self._view.list_scroll + self._cursor_page - 1)
+
+    def _mouse_button1(self, mx: int, my: int) -> str:
+        """Button-1 press/drag: scrollbar thumb drag, track = page step,
+        process row = select."""
+        bar = self._vscroll_bar
+        total = len(self._cursor_items)
+        page = max(1, self._cursor_page)
+        if bar and mx == bar["x"]:
+            rel = my - bar["y0"]
+            if self._vscroll_drag is not None or 0 <= rel < bar["span"]:
+                if self._vscroll_drag is None:
+                    if bar["thumb_top"] <= rel < bar["thumb_top"] + bar["thumb_n"]:
+                        # Grab the thumb — remember where inside it we hold.
+                        self._vscroll_drag = rel - bar["thumb_top"]
+                    elif rel < bar["thumb_top"]:
+                        self._view.list_scroll = max(0, self._view.list_scroll - page)
+                        self._clamp_cursor_in_window()
+                        return "changed"
+                    else:
+                        self._view.list_scroll = min(max(0, total - page),
+                                                     self._view.list_scroll + page)
+                        self._clamp_cursor_in_window()
+                        return "changed"
+                if self._vscroll_drag is not None:
+                    denom = max(1, bar["span"] - bar["thumb_n"])
+                    frac = (rel - self._vscroll_drag) / denom
+                    self._view.list_scroll = max(0, min(round(frac * max(0, total - page)),
+                                                        max(0, total - page)))
+                    self._clamp_cursor_in_window()
+                    return "changed"
+        span = self._item_row_span
+        if span and span[0] <= my < span[0] + span[1]:
+            idx = self._view.list_scroll + (my - span[0])
+            if 0 <= idx < total:
+                self._view.cursor_position = idx
+                return "changed"
+        return "ignored"
 
     def _handle_help_key(self, key: int) -> str:
         """Dispatch a keypress while the help overlay is open.
@@ -1573,6 +1676,12 @@ class Tui(threading.Thread):
             cursor_was_hidden = True
         except curses.error:
             pass
+        # Mouse reporting: wheel events reach getch as KEY_MOUSE. Costs the
+        # terminal's click-select (Shift+drag still selects in xterm).
+        try:
+            curses.mousemask(curses.ALL_MOUSE_EVENTS)
+        except curses.error:
+            pass
 
         try:
             # Responsive input with low idle CPU: ``getch`` BLOCKS (with a
@@ -1771,9 +1880,19 @@ class Tui(threading.Thread):
 
         block = next((b for b in frame.right if b.name == self._cursor_block_name()), None)
         self._cursor_max = max(0, len(block.rows) - 1) if block is not None else 0
-        if self._view.cursor_position >= self._cursor_max:
-            self._view.cursor_position = max(0, self._cursor_max - 1)
-            self._repin_extended()
+        # The cursor is an absolute index into the whole sorted list; the
+        # window (`list_scroll`..`list_scroll`+`_cursor_page`) follows it.
+        items_n = len(self._cursor_items)
+        quota = self._last_row_budget.get("processlist")
+        self._cursor_page = items_n if not isinstance(quota, int) else max(0, min(quota, items_n))
+        if self._view.cursor_position >= items_n:
+            self._view.cursor_position = max(0, items_n - 1)
+        if self._view.cursor_position < self._view.list_scroll:
+            self._view.list_scroll = self._view.cursor_position
+        elif self._view.cursor_position >= self._view.list_scroll + self._cursor_page:
+            self._view.list_scroll = self._view.cursor_position - self._cursor_page + 1
+        self._view.list_scroll = max(0, min(self._view.list_scroll, items_n - self._cursor_page))
+        self._repin_extended()
 
     def _repin_extended(self) -> None:
         """Keep the `e` block describing the row that is underlined.
@@ -2090,6 +2209,7 @@ class Tui(threading.Thread):
             return frame
 
         view["row_budget"] = plan
+        self._last_row_budget = dict(plan)
         return self._frame_for_view(view)
 
     # Process collections re-sorted live in the TUI so a sort hotkey takes
@@ -2199,6 +2319,7 @@ class Tui(threading.Thread):
         # decoration" path export and the tests already take.
         if self._cursor_enabled:
             view["cursor_position"] = self._view.cursor_position
+            view["list_scroll"] = self._view.list_scroll
         view["command_offset"] = self._view.command_offset
         extended = self._extended_payload()
         if extended is not None:
@@ -2446,6 +2567,8 @@ class Tui(threading.Thread):
                 # would have wasted on a lonely header goes to the next block.
                 continue
             self._paint_block(stdscr, painted, y, x0, width, fit_to_term=True, max_height=max_h)
+            if block.name == self._cursor_block_name():
+                self._paint_vscroll(stdscr, painted, y, x0 + width - 1, max_h)
             # Advance by the number of rows actually painted (capped to the
             # remaining vertical room) plus one blank line. `_paint_block`
             # returns the width painted, not the height — using `block.height`
@@ -2533,6 +2656,48 @@ class Tui(threading.Thread):
     # Horizontal rule glyph (U+2500 BOX DRAWINGS LIGHT HORIZONTAL) — v4 parity
     # (v4 paints curses.ACS_HLINE, which renders as the same ─).
     _SEPARATOR_CHAR = "─"
+
+    def _paint_vscroll(self, stdscr, block: PluginBlock, y0: int, x: int, max_h: int) -> None:
+        """Right-edge vertical scrollbar for the process list.
+
+        Painted only while the sorted list is longer than the drawn window —
+        a full-data window gets no bar (per spec: bars vanish when the window
+        encompasses everything). Track spans the item rows; the thumb's size
+        is the visible fraction and its position the scroll offset.
+        """
+        rows = block.rows[:max_h]
+        item_i = [i for i, r in enumerate(rows) if r.item_start]
+        total = len(self._cursor_items)
+        drawn = len(item_i)
+        self._item_row_span = (y0 + item_i[0], drawn) if item_i else None
+        self._vscroll_bar = None
+        if drawn < 1 or total <= drawn or x <= 0:
+            return
+        span = drawn
+        thumb_n = max(1, round(span * drawn / total))
+        room = max(1, total - drawn)
+        pos = round((span - thumb_n) * self._view.list_scroll / room)
+        track, block_c = ("│", "█") if self._unicode else ("|", "#")
+        y_top = y0 + item_i[0]
+        self._vscroll_bar = {"x": x, "y0": y_top, "span": span,
+                             "thumb_top": pos, "thumb_n": thumb_n}
+        # Header glyph above the bar: which directions can still scroll.
+        if self._view.list_scroll > 0 and self._view.list_scroll + drawn < total:
+            mark = "↕" if self._unicode else "x"
+        elif self._view.list_scroll > 0:
+            mark = "▲" if self._unicode else "^"
+        else:
+            mark = "▼" if self._unicode else "v"
+        try:
+            stdscr.addstr(y_top - 1, x, mark, curses.A_DIM)
+        except curses.error:
+            pass
+        for i in range(span):
+            ch = block_c if pos <= i < pos + thumb_n else track
+            try:
+                stdscr.addstr(y_top + i, x, ch, curses.A_DIM)
+            except curses.error:
+                break
 
     def _paint_separator(self, stdscr, y: int, x0: int, width: int) -> None:
         """Paint a horizontal rule at row ``y``.
